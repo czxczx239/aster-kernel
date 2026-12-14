@@ -1,0 +1,40 @@
+/* Aster Kernel - 32 位 Multiboot 内核链接脚本
+ * .multiboot 头必须位于输出文件前 8KB，且在 .text 开头 */
+ENTRY(_start)
+OUTPUT_FORMAT(elf32-i386)
+
+SECTIONS
+{
+    . = 1M;                         /* 内核加载到 1MB 处 */
+
+    .text : ALIGN(4K)
+    {
+        KEEP(*(.multiboot))         /* 保证引导头不被 GC 掉 */
+        *(.text .text.*)
+    }
+
+    .rodata : ALIGN(4K)
+    {
+        *(.rodata .rodata.*)
+    }
+
+    .data : ALIGN(4K)
+    {
+        *(.data .data.*)
+    }
+
+    .bss : ALIGN(4K)
+    {
+        *(COMMON)
+        *(.bss .bss.*)
+        _stack_top = .;             /* 引导栈顶（boot.S 使用） */
+        . += 16384;                 /* 预留 16KB 栈空间 */
+        _kernel_end = .;
+    }
+
+    /DISCARD/ :
+    {
+        *(.comment)
+        *(.note .note.*)
+    }
+}

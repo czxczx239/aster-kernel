@@ -1,0 +1,20 @@
+# 编译产物
+*.o
+*.bin
+*.elf
+*.iso
+
+# QEMU
+*.log
+qemu*.pid
+
+# 工具链（体积大，不纳入版本控制）
+/toolchains/
+*.zip
+
+# 编辑器/系统
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

@@ -1,0 +1,53 @@
+#include <gdt.h>
+
+/* GDT 条目（8 字节），位布局依据 OSDev Wiki Global Descriptor Table:
+ *   limit 20 位 | base 32 位 | access 字节 | granularity 字节
+ * access: 0x9A = P(1) DPL(00) S(1) E(1 代码) RW(1) = 内核代码段
+ *         0x92 = P(1) DPL(00) S(1) E(0 数据) RW(1) = 内核数据段
+ * granularity: 0xCF = Granularity(4K) + 32bit + limit 高 4 位(0xF)
+ * 因此 limit=0xFFFFF 且 4K 粒度 = 覆盖完整 4GiB 空间 */
+typedef struct {
+    uint16_t limit_low;
+    uint16_t base_low;
+    uint8_t  base_middle;
+    uint8_t  access;
+    uint8_t  granularity;
+    uint8_t  base_high;
+} __attribute__((packed)) gdt_entry_t;
+
+typedef struct {
+    uint16_t limit;         /* 表大小 - 1 */
+    uint32_t base;          /* GDT 线性地址 */
+} __attribute__((packed)) gdt_ptr_t;
+
+static gdt_entry_t gdt[5];
+static gdt_ptr_t   gdtp;
+
+static void gdt_set_gate(int num, uint32_t base, uint32_t limit, uint8_t access, uint8_t gran)
+{
+    gdt[num].limit_low   = (uint16_t)(limit & 0xFFFF);
+    gdt[num].base_low    = (uint16_t)(base & 0xFFFF);
+    gdt[num].base_middle = (uint8_t)((base >> 16) & 0xFF);
+    gdt[num].access      = access;
+    gdt[num].granularity = (uint8_t)((gran | ((limit >> 16) & 0x0F)) & 0xFF);
+    gdt[num].base_high   = (uint8_t)((base >> 24) & 0xFF);
+}
+
+void gdt_init(void)
+{
+    gdtp.limit = (uint16_t)(sizeof(gdt) - 1);
+    gdtp.base  = (uint32_t)&gdt;
+
+    /* 条目 0 必须为 null */
+    gdt_set_gate(0, 0, 0, 0, 0);
+    /* 内核代码段：4GiB, 4K 粒度, 32 位 */
+    gdt_set_gate(1, 0, 0xFFFFFFFF, 0x9A, 0xCF);
+    /* 内核数据段 */
+    gdt_set_gate(2, 0, 0xFFFFFFFF, 0x92, 0xCF);
+    /* 用户代码段：DPL=3 -> 0xFA */
+    gdt_set_gate(3, 0, 0xFFFFFFFF, 0xFA, 0xCF);
+    /* 用户数据段：DPL=3 -> 0xF2 */
+    gdt_set_gate(4, 0, 0xFFFFFFFF, 0xF2, 0xCF);
+
+    gdt_flush((uint32_t)&gdtp);
+}
