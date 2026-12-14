@@ -21,7 +21,10 @@ typedef struct {
 } __attribute__((packed)) gdt_ptr_t;
 
 /* 16 字节对齐：防止编译器用 movaps(SSE) 优化结构体拷贝时因未对齐触发 #GP */
-static gdt_entry_t gdt[5] __attribute__((aligned(16)));
+static gdt_entry_t gdt[6] __attribute__((aligned(16)));   /* 6 项：含 TSS */
+
+/* TSS 结构在 userland.c 定义；这里只取其地址填入 GDT */
+extern void *aster_tss_ptr;
 static gdt_ptr_t   gdtp __attribute__((aligned(16)));
 
 static void gdt_set_gate(int num, uint32_t base, uint32_t limit, uint8_t access, uint8_t gran)
@@ -49,6 +52,8 @@ void gdt_init(void)
     gdt_set_gate(3, 0, 0xFFFFFFFF, 0xFA, 0xCF);
     /* 用户数据段：DPL=3 -> 0xF2 */
     gdt_set_gate(4, 0, 0xFFFFFFFF, 0xF2, 0xCF);
+    /* TSS 描述符：base=TSS 地址, limit=104(0x68), access=0x89(P|EXEC|ACCESSED), gran=0x40(32bit) */
+    gdt_set_gate(5, (uint32_t)(uintptr_t)aster_tss_ptr, 0x68, 0x89, 0x40);
 
     gdt_flush((uint32_t)&gdtp);
 }

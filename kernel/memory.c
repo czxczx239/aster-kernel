@@ -106,6 +106,7 @@ uint32_t pmm_free_page_count(void) { return pmm_free_pages; }
 #define PT_ENTRIES 1024
 #define PAGE_PRESENT 0x1
 #define PAGE_RW      0x2
+#define PAGE_USER    0x4   /* U/S 位：简化版让低 16MB 用户可访问 */
 
 /* 页目录和页表必须 4096 字节对齐 */
 static uint32_t page_directory[PD_ENTRIES] __attribute__((aligned(4096)));
@@ -122,11 +123,11 @@ void paging_init(void)
     for (t = 0; t < 4; t++) {
         for (i = 0; i < PT_ENTRIES; i++) {
             uint32_t phys = (t * PT_ENTRIES + i) * PAGE_SIZE;
-            page_table[t][i] = phys | PAGE_PRESENT | PAGE_RW;
+            page_table[t][i] = phys | PAGE_PRESENT | PAGE_RW | PAGE_USER;
         }
         /* PDE 指向页表物理地址（identity map 下虚拟地址即物理地址） */
         uint32_t pt_phys = (uint32_t)(uintptr_t)&page_table[t][0];
-        page_directory[t] = pt_phys | PAGE_PRESENT | PAGE_RW;
+        page_directory[t] = pt_phys | PAGE_PRESENT | PAGE_RW | PAGE_USER;
     }
 
     /* 加载 CR3 = 页目录物理地址 */

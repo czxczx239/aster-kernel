@@ -1,0 +1,121 @@
+/* Aster Kernel - 用户态与系统调用（简化版，对齐 Linux 0.01 思路）
+ * TSS 布局/LTR/用户段依据 OSDev Wiki Task_State_Segment 与 GDT_Tutorial：
+ *   ESP0@0x04, SS0@0x08, IOPB@0x64, TSS 共 104 字节
+ *   用户代码段 GDT 条目3 -> selector 0x1B (DPL=3)
+ *   用户数据段 GDT 条目4 -> selector 0x23 (DPL=3)
+ */
+#include <userland.h>
+#include <gdt.h>
+#include <idt.h>
+#include <printk.h>
+#include <serial.h>
+#include <vga.h>
+
+/* ---- TSS (104 字节) ---- */
+typedef struct {
+    uint32_t link;
+    uint32_t esp0;
+    uint16_t ss0, __ss0_pad;
+    uint32_t esp1;
+    uint16_t ss1, __ss1_pad;
+    uint32_t esp2;
+    uint16_t ss2, __ss2_pad;
+    uint32_t cr3, eip, eflags, eax, ecx, edx, ebx, esp, ebp, esi, edi;
+    uint16_t es, __es_pad, cs, __cs_pad, ss, __ss_pad, ds, __ds_pad;
+    uint16_t fs, __fs_pad, gs, __gs_pad, ldtr, __ldtr_pad;
+    uint16_t iopb, __iopb_pad;
+} __attribute__((packed)) tss_t;
+
+static tss_t tss __attribute__((aligned(16)));
+/* 导出给 gdt.c 在 gdt_init 时填入 TSS 描述符 */
+void *aster_tss_ptr = (void *)&tss;
+
+extern void tss_load(uint16_t sel);
+extern void jump_to_user(uint32_t code, uint32_t stack);
+extern void isr128(void);
+extern uint32_t _stack_top;   /* 内核栈顶，用作 Ring0 中断栈 */
+
+/* 用户态测试程序：直接调用 int 0x80，全部为 Ring3 指令（不碰内核地址） */
+static void user_program(void);
+static void user_program_end(void);
+
+static uint32_t current_pid = 1;
+
+void userland_init(void)
+{
+    /* 1. 填充 TSS：Ring3→Ring0 中断时 CPU 从 TSS 取 SS0:ESP0 切换内核栈 */
+    tss.ss0  = GDT_KERNEL_DATA;
+    tss.esp0 = (uint32_t)(uintptr_t)&_stack_top;  /* Ring3→Ring0 中断时切到这里 */
+    tss.iopb = sizeof(tss_t);
+    /* 加载 TSS 描述符：需在 gdt.c 中已放入条目5，selector = 0x28 */
+    tss_load(0x28);
+    printk("[OK] TSS loaded (SS0=%x, IOPB=%d)\n", tss.ss0, tss.iopb);
+
+    /* 2. 安装 int 0x80 系统调用门
+     * type_attr 0xEE = P(1) DPL(11=3) 0 中断门(1110) -> 用户态可调用 */
+    idt_set_gate(0x80, (uint32_t)isr128, GDT_KERNEL_CODE, 0xEE);
+    printk("[OK] Syscall gate installed (int 0x80, DPL=3)\n");
+}
+
+/* 系统调用实现：运行在 Ring0，由 isr128 调用 */
+void syscall_dispatch(registers_t *regs)
+{
+    switch (regs->eax) {
+    case SYS_PUTS:
+        serial_write((const char *)(uintptr_t)regs->ebx);
+        break;
+    case SYS_WRITE:
+        for (uint32_t i = 0; i < regs->ecx; i++)
+            serial_putchar((char)((const char *)(uintptr_t)regs->ebx)[i]);
+        regs->eax = regs->ecx;
+        break;
+    case SYS_GETPID:
+        regs->eax = current_pid;
+        break;
+    case SYS_EXIT:
+        printk("\n[USER] Process exited with code %d\n", regs->ebx);
+        serial_write("[USER] back in kernel.\n");
+        /* 简化：这里直接ilers；实际应调度下一进程 */
+        for (;;) { __asm__ volatile ("hlt"); }
+    default:
+        regs->eax = (uint32_t)-1;
+        break;
+    }
+}
+
+/* ---- 用户态测试程序（编译进内核映像，但以 Ring3 运行） ---- */
+static const char user_msg[] = "Hello from Ring 3 user mode!\n";
+
+static void user_program(void)
+{
+    /* 全部是普通用户指令：通过 int 0x80 请求内核服务 */
+    __asm__ volatile (
+        "int $0x80"
+        :
+        : "a"(SYS_PUTS), "b"(user_msg)
+        : "memory"
+    );
+    __asm__ volatile (
+        "int $0x80"
+        :
+        : "a"(SYS_GETPID)
+    );
+    /* 退出：ebx=0 */
+    __asm__ volatile (
+        "int $0x80"
+        :
+        : "a"(SYS_EXIT), "b"(0)
+        : "memory"
+    );
+}
+
+static void user_program_end(void) { (void)user_program_end; }
+
+/* 启动用户态：设置 TSS 内核栈，映射到低地址，iret 进 Ring3 */
+void userland_start(void)
+{
+    (void)user_program_end;
+    printk("[OK] Entering Ring 3 user mode...\n");
+    /* 用户栈放在 0x90000（identity map 覆盖低 16MB，0x90000 在范围内） */
+    jump_to_user((uint32_t)(uintptr_t)user_program, 0x90000);
+}

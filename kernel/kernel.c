@@ -9,6 +9,9 @@
 #include <pit.h>
 #include <keyboard.h>
 #include <memory.h>
+#include <userland.h>
+
+extern void userland_start(void);
 
 /* 定时器 IRQ0 处理器：每秒更新一次屏幕右上角时钟 */
 static void timer_handler(registers_t *regs)
@@ -93,6 +96,12 @@ void kmain(uint32_t magic, multiboot_info_t *mbi)
     /* 6. 键盘 (IRQ1) */
     keyboard_init();
     printk("[OK] Keyboard driver ready (IRQ1)\n");
+
+    /* 7. 用户态 + 系统调用（Ring3 测试程序） */
+    userland_init();
+    __asm__ volatile ("sti");   /* 开中断后再进 Ring3，系统调用才能工作 */
+
+    userland_start();           /* 进入 Ring3，测试程序结束后返回点之后不可达 */
 
     printk("\nSystem ready. Type to echo. Time shown top-right.\n\n");
 
