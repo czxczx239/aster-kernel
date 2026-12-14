@@ -4,9 +4,13 @@
 *.elf
 *.iso
 
-# QEMU
+# QEMU / 调试日志
 *.log
+asm.txt
+intlog.txt
+runlog.txt
 qemu*.pid
+build-llvm/
 
 # 工具链（体积大，不纳入版本控制）
 /toolchains/
