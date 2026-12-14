@@ -8,6 +8,7 @@
 #include <pic.h>
 #include <pit.h>
 #include <keyboard.h>
+#include <memory.h>
 
 /* 定时器 IRQ0 处理器：每秒更新一次屏幕右上角时钟 */
 static void timer_handler(registers_t *regs)
@@ -71,12 +72,25 @@ void kmain(uint32_t magic, multiboot_info_t *mbi)
                mbi->mem_lower, mbi->mem_upper);
     }
 
-    /* 4. PIT 定时器 100Hz (IRQ0) */
+    /* 4. 内存管理：物理页帧 + 分页 + 内核堆 */
+    pmm_init(mbi);
+    printk("[OK] PMM ready: %d free pages (%d KB)\n",
+           pmm_free_page_count(), pmm_free_page_count() * 4);
+    paging_init();
+    void *test = kmalloc(64);
+    if (test) {
+        printk("[OK] Heap ready: kmalloc(64) = %x, used %d B\n",
+               (uint32_t)(uintptr_t)test, kmalloc_used());
+    } else {
+        printk("[WARN] Heap allocation failed\n");
+    }
+
+    /* 5. PIT 定时器 100Hz (IRQ0) */
     pit_init(100);
     irq_register_handler(0, timer_handler);
     printk("[OK] PIT timer @ 100Hz (IRQ0)\n");
 
-    /* 5. 键盘 (IRQ1) */
+    /* 6. 键盘 (IRQ1) */
     keyboard_init();
     printk("[OK] Keyboard driver ready (IRQ1)\n");
 

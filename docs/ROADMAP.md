@@ -11,11 +11,12 @@
 - [x] PS/2 键盘输入
 - [x] 自研 printk
 
-## v0.2.0 — 内存管理
+## v0.2.0 — 内存管理（v0.2.0 已完成主体，2026-12-14）
 
-- [ ] 解析 Multiboot 内存映射，建立物理页帧分配器
-- [ ] 启用分页（4KB 页，内核映射到高位）
-- [ ] 实现 kmalloc / kfree（slab 或 freelist）
+- [x] 解析 Multiboot 内存映射，建立物理页帧分配器（bitmap，128MB 上限）
+- [x] 启用分页（4KB 页，identity map 低 16MB；尚未映射内核到高位）
+- [x] 实现 kmalloc（bump allocator，基于页帧分配器）；kfree 为空实现（bump 不支持单独释放）
+- [ ] 后续：内核高位映射（higher half）、真正的 kfree（freelist/slab）
 
 ## v0.3.0 — 进程与调度
 

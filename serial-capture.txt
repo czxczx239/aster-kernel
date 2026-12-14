@@ -1,0 +1,26 @@
+
+  ___    ____  _____ ____ ____  
+ / _ \  / ___|| ____/ ___/ ___| 
+| | | | \___ \|  _|| |   \___ \ 
+| |_| |  ___) | |__| |___ ___) |
+ \___/  |____/|_____\____|____/  
+
+Aster Kernel v0.1.0 - built from scratch
+Cross-compiled with i686-elf toolchain
+
+[OK] GDT initialized (4GiB flat segments)
+[OK] IDT initialized (256 entries)
+[OK] PIC remapped to INT 0x20-0x2F
+[MEM] Lower: 639 KB, Upper: 129920 KB
+[OK] PIT timer @ 100Hz (IRQ0)
+[OK] Keyboard driver ready (IRQ1)
+
+System ready. Type to echo. Time shown top-right.
+
+
+
+777
+888
+yyy
+oioo
+uuyhtffffffff

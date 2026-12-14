@@ -24,7 +24,8 @@ $Sources = @(
   "boot\boot.S","arch\gdt.S","arch\isr.S",
   "kernel\kernel.c","kernel\printk.c","kernel\exception.c",
   "drivers\vga.c","drivers\serial.c","drivers\keyboard.c",
-  "arch\gdt.c","arch\idt.c","arch\pic.c","arch\pit.c"
+  "arch\gdt.c","arch\idt.c","arch\pic.c","arch\pit.c",
+  "kernel\memory.c"
 )
 
 $Objects = @()
