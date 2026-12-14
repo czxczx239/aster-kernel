@@ -2,6 +2,7 @@
  * 栈帧布局与 C 层 registers_t 严格对应：
  *   [ds][edi][esi][ebp][esp][ebx][edx][ecx][eax][int_no][err_code][eip][cs][eflags][useresp][ss]
  * 约定：CPU 不产生错误码的异常，存根压 0 占位，保证栈帧一致。
+ */
 
 /* CPU 异常：无错误码 */
 .macro ISR_NOERR num

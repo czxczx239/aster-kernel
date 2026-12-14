@@ -20,8 +20,9 @@ typedef struct {
     uint32_t base;          /* GDT 线性地址 */
 } __attribute__((packed)) gdt_ptr_t;
 
-static gdt_entry_t gdt[5];
-static gdt_ptr_t   gdtp;
+/* 16 字节对齐：防止编译器用 movaps(SSE) 优化结构体拷贝时因未对齐触发 #GP */
+static gdt_entry_t gdt[5] __attribute__((aligned(16)));
+static gdt_ptr_t   gdtp __attribute__((aligned(16)));
 
 static void gdt_set_gate(int num, uint32_t base, uint32_t limit, uint8_t access, uint8_t gran)
 {

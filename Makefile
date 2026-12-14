@@ -7,6 +7,7 @@ AS      := $(TOOLCHAIN)/i686-elf-as
 LD      := $(TOOLCHAIN)/i686-elf-ld
 
 CFLAGS  := -ffreestanding -fno-builtin -fno-stack-protector -m32 \
+           -fno-pic -fno-pie -mno-sse -mno-mmx \
            -Wall -Wextra -O2 -Iinclude -Idrivers -Ikernel -Iarch -Ilib
 ASFLAGS :=
 LDFLAGS := -T linker.ld -ffreestanding -nostdlib -lgcc -z max-page-size=0x1000

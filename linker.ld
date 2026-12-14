@@ -27,9 +27,9 @@ SECTIONS
     {
         *(COMMON)
         *(.bss .bss.*)
-        _stack_top = .;             /* 引导栈顶（boot.S 使用） */
-        . += 16384;                 /* 预留 16KB 栈空间 */
-        _kernel_end = .;
+        _kernel_end = .;            /* 内核数据结束 */
+        . += 16384;                 /* 在内核数据之后预留 16KB 栈空间 */
+        _stack_top = .;             /* 栈顶在预留区顶部，向下增长不会踩踏数据 */
     }
 
     /DISCARD/ :
