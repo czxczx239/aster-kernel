@@ -28,19 +28,31 @@
 
 | 组件 | 说明 |
 |------|------|
-| 交叉编译器 | `i686-elf-gcc`（本项目使用 lordmilko/i686-elf-tools 7.1.0） |
-| 汇编器 | `i686-elf-as`（随工具链） |
+| 交叉编译器 | `i686-elf-gcc`（Makefile 默认路径）**或** LLVM/clang（本机已验证可用） |
+| 汇编器 | `i686-elf-as` 或 clang 集成汇编器 |
 | 模拟器 | QEMU（已验证 11.1.0）或任意 Multiboot 引导器 |
 
 ### 编译
 
-工具链默认路径为 `C:/toolchains/i686-elf-tools/bin`，如位置不同用 `TOOLCHAIN` 覆盖：
+**方式一：LLVM 工具链（无需下载，本机已验证）**
 
-```bash
-make TOOLCHAIN=D:/your/path/i686-elf-tools/bin
+本机装有 LLVM（含 clang + lld）时，直接运行 PowerShell 脚本：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build-llvm.ps1
 ```
 
-成功后生成 `aster-kernel.bin`（ELF32 i386）。
+生成 `build-llvm/aster-kernel.elf`。参数加 `-Run` 可构建后直接启动 QEMU。
+
+**方式二：i686-elf-gcc（标准交叉工具链）**
+
+下载 lordmilko/i686-elf-tools 7.1.0 的 Win32 包，解压到 `C:/toolchains/i686-elf-tools/`，然后：
+
+```bash
+make
+```
+
+如位置不同用 `TOOLCHAIN` 覆盖：`make TOOLCHAIN=D:/path/i686-elf-tools/bin`。生成 `aster-kernel.bin`（ELF32 i386）。
 
 ### 运行
 

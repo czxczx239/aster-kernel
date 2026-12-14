@@ -1,5 +1,19 @@
 # 构建与运行指南
 
+## 方式 A：LLVM 快捷构建（本机已验证）
+
+本机如装有 LLVM（clang + lld，已验证 clang 23.1.6），无需下载交叉工具链，直接：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build-llvm.ps1
+```
+
+脚本用 `clang -target i686-elf -m32 -ffreestanding -mno-sse -mno-mmx` 编译全部源码，用 `ld.lld -T linker.ld` 链接，输出 `build-llvm/aster-kernel.elf`，并校验 Multiboot 头。加 `-Run` 参数构建后自动启动 QEMU。LLVM 路径写死为 `C:\Program Files\LLVM\bin`，如不同请修改脚本顶部 `$LLVM`。
+
+---
+
+## 方式 B：i686-elf GCC 构建
+
 ## 前置条件
 
 ### 1. 交叉编译器
