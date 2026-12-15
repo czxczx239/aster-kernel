@@ -1,0 +1,40 @@
+#ifndef ASTER_SCHED_H
+#define ASTER_SCHED_H
+
+#include <types.h>
+
+/* Aster Kernel - 协作式轮转调度器
+ * 设计依据：OSDev Wiki <Context_Switching> 软件上下文切换一节
+ *   "provide a function that saves the current stack pointer (ESP) and
+ *    reloads a new stack pointer (SS:ESP)"；callee-saved 寄存器随栈保存。
+ * 与 Linux 0.01 的 switch_to() 同思路：切换只换内核栈指针，不切 CR3
+ *   （本阶段所有内核线程共享同一分页，故不涉及 TLB 刷新）。
+ */
+
+#define SCHED_MAX_TASKS 4
+#define TASK_STACK_SIZE 4096
+
+#define TASK_UNUSED   0
+#define TASK_RUNNABLE 1
+#define TASK_DEAD     2
+
+typedef void (*task_entry_t)(void);
+
+typedef struct task {
+    uint32_t esp;          /* 保存的内核栈指针，由 switch_to 更新 */
+    uint32_t pid;
+    uint32_t state;
+    const char *name;
+    task_entry_t entry;
+    struct task *next;     /* 单循环链表，实现 round-robin */
+} task_t;
+
+extern task_t *current_task;
+
+void sched_init(void);
+int  sched_create(const char *name, task_entry_t entry);
+void sched_yield(void);
+void sched_shutdown(void);
+void sched_demo(void);
+
+#endif
