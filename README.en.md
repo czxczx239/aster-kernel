@@ -1,0 +1,101 @@
+# Aster Kernel
+
+[简体中文](README.md) | **English**
+
+An operating system kernel written **entirely from scratch** — a 32-bit x86 kernel for education and OS development practice. No existing kernel code is reused; all boot, memory, interrupt, and driver code is original to this project.
+
+```
+  ___    ____  _____ ____ ____
+ / _ \  / ___|| ____/ ___/ ___|
+| | | | \___ \|  _|| |   \___ \
+| |_| |  ___) | |__| |___ ___) |
+ \___/  |____/|_____\____|____/
+```
+
+## Features
+
+- **Multiboot v1** boot protocol — can be loaded directly by GRUB / QEMU `-kernel`
+- **GDT** flat memory model (4 GiB code/data segments, including user-mode descriptors)
+- **IDT** 256 interrupt gates + 8259 PIC remapping (IRQ → INT 0x20–0x2F)
+- **Exception handling**: CPU exceptions 0–31 captured with Kernel Panic diagnostics
+- **PIT timer**: 100 Hz system clock, live count in the top-right of the screen
+- **VGA text mode** driver (80×25, cursor control, scrolling, color output)
+- **Serial COM1** debug output (capture logs via QEMU `-serial stdio`)
+- **PS/2 keyboard** driver (IRQ1, scan code set 1)
+- **Custom `printk`**: `%s %d %u %x %X %c %%` formatting, with no libc dependency
+
+## Quick Start
+
+### Requirements
+
+| Component | Notes |
+|---|---|
+| Cross compiler | `i686-elf-gcc` (Makefile default) **or** LLVM/clang (verified on this machine) |
+| Assembler | `i686-elf-as` or clang's integrated assembler |
+| Emulator | QEMU (verified 11.1.0) or any Multiboot bootloader |
+
+### Building
+
+**Option 1: LLVM toolchain (no download needed, verified on this machine)**
+
+With LLVM (clang + lld) installed, run the PowerShell script:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build-llvm.ps1
+```
+
+Produces `build-llvm/aster-kernel.elf`. Add `-Run` to launch QEMU immediately after building.
+
+**Option 2: i686-elf-gcc (standard cross toolchain)**
+
+Download the lordmilko/i686-elf-tools 7.1.0 Win32 package, extract to `C:/toolchains/i686-elf-tools/`, then:
+
+```bash
+make
+```
+
+If installed elsewhere, override with `TOOLCHAIN`: `make TOOLCHAIN=D:/path/i686-elf-tools/bin`. Produces `aster-kernel.bin` (ELF32 i386).
+
+### Running
+
+```bash
+make run
+```
+
+Equivalent command:
+
+```bash
+qemu-system-i386 -kernel aster-kernel.bin -serial stdio -no-reboot
+```
+
+On boot, the screen shows the Aster logo and initialization logs, with the running timer in the top-right and keystrokes echoed to the screen.
+
+## Project Structure
+
+```
+aster-kernel/
+├── boot/boot.S          Multiboot header + boot stack + call to kmain
+├── kernel/              kmain, printk, exception handling
+├── arch/                GDT, IDT, ISR stubs, PIC, PIT (x86-specific)
+├── drivers/             VGA, serial, keyboard
+├── include/             common headers and type definitions
+├── docs/                architecture, build, and reference docs
+├── linker.ld            linker script (1 MB load address)
+└── Makefile             build system
+```
+
+## Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — kernel architecture and boot flow
+- [docs/BUILD.md](docs/BUILD.md) — detailed build and run guide
+- [docs/REFERENCES.md](docs/REFERENCES.md) — technical spec sources and exact values (all important values cited)
+- [docs/LINUX-REFERENCES.md](docs/LINUX-REFERENCES.md) — reference map and pitfalls for kernel development with Linux (verified 2026-12-15; learn the ideas, don't copy the code)
+- [docs/ROADMAP.md](docs/ROADMAP.md) — development roadmap
+
+## License
+
+MIT License — see [LICENSE](LICENSE).
+
+## Acknowledgments
+
+Technical implementation references the public specification documents on OSDev Wiki (see `docs/REFERENCES.md`). This project is an independent implementation and copies no source code from any existing kernel.
