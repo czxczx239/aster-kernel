@@ -25,12 +25,14 @@
 - **自研 `printk`**：`%s %d %i %u %x %X %c %%` 格式化（支持 `-` 左对齐与字段宽度修饰符），完全不依赖 libc
 - **内存管理**：物理页帧分配器（PMM）+ 32 位分页 + `kmalloc`/`kfree` 固定块堆
 - **用户/内核隔离**：`.user` 段与用户栈设为 User 权限，内核页保持 Supervisor，硬件级 #PF 保护
-- **Ring3 用户态 + 系统调用**：`int 0x80` 门（DPL=3），`SYS_PUTS`/`SYS_WRITE`/`SYS_GETPID`/`SYS_EXIT`，越界指针返回 `-EFAULT`（对齐 Linux errno 14）
+- **Ring3 用户态 + 系统调用**：`int 0x80` 门（DPL=3），`SYS_PUTS`/`SYS_WRITE`/`SYS_GETPID`/`SYS_EXIT`/`SYS_FORK`/`SYS_WAIT`，越界指针返回 `-EFAULT`（对齐 Linux errno 14）
 - **优先级调度器**：参考 Linux 2.6.18 O(1) 调度器实现（反向优先级约定、按优先级缩放时间片、active/expired 双集轮换、交互性加成防饿死），实测 CPU 份额与优先级成正比
 - **每进程地址空间**：独立页目录 + CR3 切换，两个 Ring3 用户进程在同一虚拟地址读到不同值（实测隔离）
 - **存储栈**：ATA PIO（LBA28）块设备驱动 + FAT12 文件系统，读取磁盘上的 `HELLO.TXT` 并校验簇链（实测 PASS）
 - **ELF 加载 / exec**：解析 ELF32、加载 `PT_LOAD` 段到 `0x08048000`，建立独立用户地址空间后 `iret` 进 Ring3 执行磁盘上的程序（实测输出 `Hello from an ELF loaded off disk!`）
 - **Higher-half 内核（可选）**：`-HighHalf` 开关将内核链接到 `0xC0000000`，通过 `V2P/P2V` 转换与 PDE[768] 高半映射实现（实测在 high-half 下存储 + ELF exec 仍通过）
+- **fork / wait / exit 进程管理（v0.8.0）**：参考 Linux 0.11 `copy_process`/`do_exit`/`sys_waitpid`——子进程复制父的私有页 + 用户栈页，从 `int 0x80` 返回点以 `eax=0` 继续；父 `wait` 回收 ZOMBIE 子进程取退出码。`-Fork` 演示实测：子 `exit(42)` → 父 `wait` 得 status=42，子进程改数据槽不影响父（地址空间隔离 PASS），high-half 下同样通过
+- **交互式内核 Shell（v0.9.0）**：`-Shell` 开关启用，PS/2 键盘输入命令、VGA + 串口输出，命令集 `help/ver/mem/time/ps/echo/cls/about`，可直接查询内存、uptime 与调度器统计。QEMU 实测 `help`/`ps` 命令全链路通过（`tools/verify_shell.py`）
 
 ## 快速开始
 
@@ -61,6 +63,9 @@ powershell -ExecutionPolicy Bypass -File build-llvm.ps1
 | `-Exec` | 含 `-Storage`，把 `USER.ELF` 放进镜像并演示从磁盘加载 ELF 到 Ring3 执行 |
 | `-HighHalf` | 用 `linker_high.ld` 链接到 `0xC0000000` 的 higher-half 内核 |
 | `-Ring3` / `-Coop` | 切回单用户态 / 协作式调度演示 |
+| `-Fork` | fork/wait/exit 进程管理演示（子进程复制地址空间、`exit(42)`、父 `wait` 回收并校验隔离） |
+| `-HighHalf -Fork` | 高半内核下的 fork 演示（同时验证高半用户代码页权限修复） |
+| `-Shell` | 交互式内核 Shell（键盘输入命令，独占主循环，与调度演示互斥） |
 
 存储/ELF 演示示例：
 

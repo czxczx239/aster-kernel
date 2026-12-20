@@ -51,6 +51,15 @@ FILES = [
     "boot/boot_high.S", "linker_high.ld",
     "tools/make_image.py", "tools/elf_user.c", "tools/elf_user.ld",
     "build-llvm.ps1", "Makefile",
+    # v0.8.0 进程管理（fork/wait/exit）
+    "arch/user.S", "kernel/sched.c", "kernel/sched.h",
+    "kernel/userland.c", "kernel/userland.h",
+    # v0.9.0 交互式 Shell + 键盘 IRQ1 修复 + 文档
+    "drivers/keyboard.c", "drivers/keyboard.h",
+    "kernel/shell.c", "kernel/shell.h",
+    "README.md", "README.en.md",
+    "docs/ARCHITECTURE.md", "docs/ROADMAP.md", "docs/LINUX-REFERENCES.md",
+    "tools/verify_shell.py", "tools/regress_check.py",
 ]
 
 C_EXTS = (".c", ".h", ".S")
