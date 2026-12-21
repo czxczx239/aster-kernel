@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aster Kernel</title>
+<meta name="description" content="从零编写的 32 位 x86 内核：分页、每进程地址空间、O(1) 调度、fork/wait/exit、ATA+FAT12+ELF exec、higher-half、交互式 Shell。">
+<style>
+:root {
+  --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0;
+  --card: #f6f8fa; --accent: #0969da; --code-bg: #f6f8fa; --accent-soft: #ddf4ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #30363d;
+    --card: #161b22; --accent: #4493f8; --code-bg: #161b22; --accent-soft: #121d2f;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 16px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.wrap { max-width: 900px; margin: 0 auto; padding: 48px 24px 72px; }
+header { border-bottom: 1px solid var(--line); padding-bottom: 28px; margin-bottom: 36px; }
+h1 { font-size: 34px; margin: 0 0 6px; font-weight: 600; letter-spacing: -0.5px; }
+.sub { color: var(--muted); font-size: 18px; margin: 0; }
+.badges { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.badge {
+  font-size: 12px; padding: 3px 10px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); border: 1px solid var(--line);
+  font-weight: 500;
+}
+h2 { font-size: 20px; margin: 40px 0 14px; font-weight: 600; letter-spacing: -0.2px; }
+h3 { font-size: 15px; margin: 26px 0 8px; font-weight: 600; color: var(--muted); }
+table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 14.5px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; width: 190px; }
+code {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px;
+  background: var(--code-bg); padding: 2px 6px; border-radius: 5px;
+  border: 1px solid var(--line);
+}
+pre {
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px 16px; overflow-x: auto; font-size: 13.5px; line-height: 1.55;
+}
+pre code { background: none; border: none; padding: 0; font-size: 13.5px; }
+ul { padding-left: 22px; }
+li { margin: 5px 0; }
+figure { margin: 22px 0; }
+figure img {
+  width: 100%; border: 1px solid var(--line); border-radius: 10px;
+  background: #000; display: block;
+}
+figcaption { color: var(--muted); font-size: 13.5px; margin-top: 10px; }
+.quote {
+  border-left: 3px solid var(--accent); background: var(--accent-soft);
+  padding: 14px 18px; border-radius: 0 10px 10px 0; margin: 20px 0;
+  font-size: 15.5px;
+}
+.note { color: var(--muted); font-size: 14px; }
+footer {
+  margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line);
+  color: var(--muted); font-size: 13.5px; display: flex;
+  justify-content: space-between; flex-wrap: wrap; gap: 10px;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Aster Kernel</h1>
+<p class="sub">从零写起的 32 位 x86 内核 — 引导 / 内存 / 调度 / 进程 / 文件系统 / Shell</p>
+<div class="badges"><span class="badge">32-bit x86</span><span class="badge">MIT License</span><span class="badge">QEMU 实测</span><span class="badge">从零实现</span></div>
+</header>
+
+<p>没有借助任何现成内核代码。从 Multiboot 引导开始，一路做到<code>fork/wait/exit</code>、从磁盘加载 ELF 程序、以及一个能敲命令的内核 Shell。每项能力都在 QEMU 里跑通并有自动化脚本回归。</p>
+
+<h2>核心能力</h2>
+<ul>
+<li><strong>引导与保护模式</strong>：Multiboot v1、GDT 平坦内存模型、IDT 256 项中断门、8259 PIC 重映射、PIT 100Hz 时钟</li><li><strong>内存管理</strong>：物理页帧分配器（PMM）、32 位分页、固定块堆<code>kmalloc/kfree</code>、每进程独立页目录（CR3 切换）</li><li><strong>用户/内核隔离</strong>：<code>.user</code> 段与用户栈设 USER 权限，硬件级 #PF 保护；越界指针返回 <code>-EFAULT</code>（对齐 Linux errno 14）</li><li><strong>调度器</strong>：参考 Linux 2.6.18 的 O(1) 调度思想（反向优先级约定、按优先级缩放时间片、active/expired 双集轮换、交互性加成防饿死）</li><li><strong>进程管理</strong>：<code>fork</code> / <code>wait</code> / <code>exit</code>，参考 Linux 0.11 的 <code>copy_process</code> / <code>do_exit</code> / <code>sys_waitpid</code>；子进程复制父的私有页，父子地址空间实测隔离</li><li><strong>存储栈</strong>：ATA PIO(LBA28) 块设备驱动 + FAT12 只读文件系统 + ELF32 加载器（<code>PT_LOAD</code> 段映射后 iret 进 Ring3 执行磁盘上的程序）</li><li><strong>Higher-half</strong>：<code>-HighHalf</code> 开关把内核链接到 <code>0xC0000000</code>，V2P/P2V 转换 + PDE[768] 高半映射</li><li><strong>交互式 Shell</strong>：<code>-Shell</code> 启用，命令集 <code>help/ver/mem/time/ps/echo/cls/about</code>，VGA 与串口双路输出</li><li><strong>自研 printk</strong>：<code>%s %d %i %u %x %X %c %%</code> 格式化，支持左对齐与字段宽度，不依赖任何 libc</li>
+</ul>
+
+<h2>规格</h2>
+<table>
+<tr><th>目标平台</th><td>i386（<code>i686-elf</code> target），保护模式 + 可选 higher-half</td></tr><tr><th>中断模型</th><td>256 项 IDT，8259 PIC 重映射（IRQ0 定时器 / IRQ1 键盘）</td></tr><tr><th>内存</th><td>PMM bitmap 管理物理页 + 固定块堆；每进程独立页目录</td></tr><tr><th>调度</th><td>O(1) 优先级调度，实测 CPU 份额与优先级成正比</td></tr><tr><th>系统调用</th><td><code>int 0x80</code>（DPL=3）：PUTS / WRITE / GETPID / EXIT / FORK / WAIT</td></tr><tr><th>构建</th><td>LLVM clang + lld（无 GNU 工具链依赖），<code>build-llvm.ps1</code></td></tr><tr><th>验证</th><td><code>tools/verify_shell.py</code>、<code>tools/regress_check.py</code>，QEMU monitor 驱动</td></tr>
+</table>
+
+<figure><img src="assets/aster-kernel-boot.png" alt="Aster Kernel v0.9.0 启动画面"><figcaption>QEMU 实拍：boot banner、PMM/堆自检、IRQ 初始化，以及 v0.9.0 新增的交互式内核 Shell（<code>aster&gt;</code> 提示符）。</figcaption></figure>
+
+<h2>构建与运行</h2>
+<pre><code>powershell -ExecutionPolicy Bypass -File build-llvm.ps1 -Shell
+
+# 其他构建开关：
+#   -Ring3      用户态系统调用演示
+#   -Fork       fork / wait / exit 进程管理演示
+#   -Storage    ATA PIO + FAT12
+#   -Exec       ELF32 加载执行
+#   -HighHalf   higher-half 内核</code></pre>
+<h3>运行</h3>
+<pre><code>qemu-system-i386 \
+  -kernel build-llvm/aster-kernel.elf \
+  -serial stdio -no-reboot -m 128</code></pre>
+
+<h2>版本</h2>
+<table>
+<tr><th style="width:190px">标签</th><th>内容</th></tr>
+<tr><td><code>v0.9.0</code></td><td>交互式内核 Shell（键盘环形缓冲 + IRQ1 unmask）</td></tr><tr><td><code>v0.8.0</code></td><td>进程管理：fork / wait / exit（地址空间复制隔离）</td></tr><tr><td><code>v0.7.0</code></td><td>ATA PIO + FAT12 + ELF exec + higher-half</td></tr><tr><td><code>v0.6.0</code></td><td>O(1) 优先级调度器（Linux 2.6.18 思想）</td></tr><tr><td><code>v0.5.0</code></td><td>真正的 Ring3 用户进程与系统调用</td></tr>
+</table>
+
+<h2>仓库</h2>
+<ul>
+<li><a href="https://github.com/czxczx239/aster-kernel">源码仓库</a>（MIT）</li><li><a href="https://github.com/czxczx239/aster-kernel-gpl">GPL 版仓库</a>（同源同步，便于需要 GPL 的场景）</li><li><a href="https://github.com/czxczx239/aster-os">桌面系统 Aster OS</a>（跑在这个内核之上）</li>
+</ul>
+
+<footer>
+<span>Aster Kernel — MIT License</span>
+<span>设计文档见仓库 docs/ARCHITECTURE.md</span>
+</footer>
+</div>
+</body>
+</html>
