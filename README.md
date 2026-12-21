@@ -1,5 +1,7 @@
 # Aster Kernel
 
+**在线演示**：<https://czxczx239.github.io/aster-kernel/>
+
 **简体中文** | [English](README.en.md)
 
 一个**完全从零编写**的 32 位 x86 操作系统内核，用于教学与操作系统开发实践。不复用任何现有内核代码，所有引导、内存、中断、驱动代码均为本项目原创实现。
