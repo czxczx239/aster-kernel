@@ -54,6 +54,9 @@ FILES = [
     # v0.8.0 进程管理（fork/wait/exit）
     "arch/user.S", "kernel/sched.c", "kernel/sched.h",
     "kernel/userland.c", "kernel/userland.h",
+    # kernel.c 也纳入同步：此前漏在列表外，banner 之类的改动要手工搬，
+    # 容易两边不一致（本次就把 v0.1.0 -> v0.9.0 的 banner 改动漏掉了）
+    "kernel/kernel.c",
     # v0.9.0 交互式 Shell + 键盘 IRQ1 修复 + 文档
     "drivers/keyboard.c", "drivers/keyboard.h",
     "kernel/shell.c", "kernel/shell.h",
